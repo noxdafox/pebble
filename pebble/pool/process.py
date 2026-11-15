@@ -286,11 +286,12 @@ class PoolManager:
                 )
 
     def handle_orphaned_tasks(self):
-        """Orphaned tasks are those which workers have been mistakenly stopped.
-        A worker believed to be assigned to a task already completed it
-        and started a new one while the previous timed out or was cancelled.
+        """Orphaned tasks are those assigned to workers which have expired
+        but the issue has been notified on the previous task.
 
-        The lead cause for the above is results within the pipe not yet acknowledged.
+        This happens when the previous task has already produced results
+        which have not been read from the pipe yet while the worker already
+        started the next task.
 
         """
         for task in self.task_manager.running_tasks():
@@ -317,8 +318,7 @@ class PoolManager:
             self.task_manager.task_done(task.id, Result(ResultStatus.ERROR, error))
 
     def find_expired_task(self, worker_id: int) -> Task:
-        tasks = dictionary_values(self.task_manager.tasks)
-        running_tasks = tuple(t for t in tasks if t.worker_id != 0)
+        running_tasks = self.task_manager.running_tasks()
         if running_tasks:
             return task_worker_lookup(running_tasks, worker_id)
 

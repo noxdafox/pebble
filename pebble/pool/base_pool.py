@@ -170,7 +170,7 @@ class Task:
     def started(self) -> bool:
         return bool(self.timestamp > 0)
 
-    def set_running_or_notify_cancel(self):
+    def set_running_or_notify_cancel(self) -> bool:
         map_future: MapFuture | None = getattr(self.future, "map_future", None)
         if map_future is not None:
             if not map_future.done():
@@ -180,9 +180,9 @@ class Task:
                     pass
 
         try:
-            self.future.set_running_or_notify_cancel()
+            return self.future.set_running_or_notify_cancel()
         except RuntimeError:
-            pass
+            return False
 
 
 class MapFuture(Future[T]):

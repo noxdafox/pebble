@@ -8,7 +8,7 @@ from unittest import mock
 from concurrent.futures import CancelledError, TimeoutError
 
 from pebble import ThreadPool
-from pebble.pool.base_pool import PoolStatus
+from pebble.pool.base_pool import PoolStatus, Task
 
 initarg = 0
 
@@ -137,6 +137,27 @@ class TestThreadPool(unittest.TestCase):
         self.event.wait()
 
         self.assertTrue(isinstance(self.exception, CancelledError))
+
+    def test_thread_pool_cancel_during_worker_claim(self):
+        work = mock.Mock()
+        claim = Task.set_running_or_notify_cancel
+
+        def cancel_before_claim(task):
+            if task.payload.function is work:
+                task.future.cancel()
+            return claim(task)
+
+        pool = ThreadPool(max_workers=1)
+        try:
+            with mock.patch.object(Task, "set_running_or_notify_cancel", cancel_before_claim):
+                cancelled = pool.schedule(work)
+                following = pool.schedule(function, args=[1])
+                self.assertEqual(following.result(timeout=5), 1)
+                self.assertTrue(cancelled.cancelled())
+                work.assert_not_called()
+        finally:
+            pool.stop()
+            pool.join()
 
     def test_thread_pool_different_thread(self):
         """Thread Pool multiple futures are handled by different threades."""

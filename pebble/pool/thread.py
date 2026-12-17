@@ -203,17 +203,15 @@ def get_next_task(context: PoolContext, max_tasks: int):
         task: Task | None = queue.get()
 
         if task is not None:
-            if task.future.cancelled():
-                task.set_running_or_notify_cancel()
-                queue.task_done()
-            else:
+            if task.set_running_or_notify_cancel():
                 yield task
+            else:
+                queue.task_done()
 
 
 def execute_next_task(task: Task):
     payload: TaskPayload = task.payload
     task.timestamp = time.time()
-    task.set_running_or_notify_cancel()
 
     result: Result = execute(payload.function, *payload.args, **payload.kwargs)
 

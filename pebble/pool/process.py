@@ -592,8 +592,7 @@ def interpreter_shutdown():
 
     workers = [p for p in multiprocessing.active_children() if p.name == WORKERS_NAME]
 
-    for worker in workers:
-        stop_process(worker)
+    stop_processes(workers)
 
 
 def dictionary_keys(dictionary: dict) -> tuple:

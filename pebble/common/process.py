@@ -30,6 +30,7 @@ from types import FunctionType, ModuleType
 from typing import Any, Callable, Iterable, Dict, Mapping
 
 from pebble.common.types import Result, ResultStatus, RemoteException, CONSTS, T, P
+from pebble.common.types import StopWorkerError
 from pebble.common.types import MultiprocessingContext
 
 
@@ -84,9 +85,9 @@ def stop_processes(processes: Iterable[BaseProcess]):
                 except OSError:
                     pass
 
-    alive = [str(process.pid) for process in processes if process.is_alive()]
+    alive = [process.pid for process in processes if process.is_alive()]
     if alive:
-        raise RuntimeError("Unable to terminate PID %s" % ", ".join(alive))
+        raise StopWorkerError(f"Unable to terminate {len(alive)} processes", alive)
 
 
 def process_execute(

@@ -1,5 +1,5 @@
 from pebble.common.types import FutureStatus, CONSTS
-from pebble.common.types import ProcessExpired, ProcessFuture
+from pebble.common.types import ProcessExpired, ProcessFuture, StopWorkerError
 from pebble.common.types import Result, ResultStatus, RemoteException
 from pebble.common.types import MultiprocessingContext
 from pebble.common.shared import decorate_function, execute, launch_thread

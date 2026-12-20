@@ -8,7 +8,8 @@ from unittest import mock
 
 from pebble import decorators
 
-from pebble.common import launch_thread, stop_process
+from pebble.common import launch_thread, stop_process, stop_processes
+from pebble import StopWorkerError
 from pebble import synchronized, sighandler
 from pebble import waitforthreads, waitforqueues
 
@@ -190,10 +191,29 @@ class TestWaitForQueues(unittest.TestCase):
 
 class TestStopProcess(unittest.TestCase):
     def test_stop_process_error_reports_process_pid(self):
-        """Stop process error names the process which could not be stopped."""
+        """Stop process error carries the PID of the process which could not be stopped."""
         process = mock.Mock(pid=424242)
         process.is_alive.return_value = True
 
         with mock.patch("pebble.common.process.os.kill"):
-            with self.assertRaisesRegex(RuntimeError, "PID 424242"):
+            with self.assertRaises(StopWorkerError) as context:
                 stop_process(process)
+
+        self.assertIsInstance(context.exception, RuntimeError)
+        self.assertEqual(context.exception.pids, (424242,))
+        self.assertEqual(str(context.exception), "Unable to terminate 1 processes")
+
+    def test_stop_processes_error_reports_only_alive_pids(self):
+        """Stop processes error carries only the PIDs of the processes still alive."""
+        stuck = [mock.Mock(pid=pid) for pid in (1001, 1003)]
+        stopped = mock.Mock(pid=1002)
+        for process in stuck:
+            process.is_alive.return_value = True
+        stopped.is_alive.return_value = False
+
+        with mock.patch("pebble.common.process.os.kill"):
+            with self.assertRaises(StopWorkerError) as context:
+                stop_processes([stuck[0], stopped, stuck[1]])
+
+        self.assertEqual(context.exception.pids, (1001, 1003))
+        self.assertEqual(str(context.exception), "Unable to terminate 2 processes")

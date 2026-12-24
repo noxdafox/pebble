@@ -98,5 +98,6 @@ Pools support workers restart, timeout for long running tasks and more.
 
     with ProcessPool(max_workers=5, max_tasks=10) as pool:
         for index in range(0, 10):
-            future = pool.schedule(function, index, bar=1, timeout=TIMEOUT_SECONDS)
+            future = pool.schedule(function, args=[index], kwargs={'bar': 1},
+                                   timeout=TIMEOUT_SECONDS)
             future.add_done_callback(task_done)

@@ -267,9 +267,9 @@ def map_results(map_future: MapFutureType, timeout: float | None) -> MapFutureTy
 
 def iter_chunks(iterable: Iterable[Any], chunksize: int) -> Iterator:
     """Iterates over zipped iterables in chunks."""
-    try:
+    if hasattr(itertools, "batched"):
         yield from itertools.batched(iterable, chunksize)  # type: ignore[attr-defined] - > Python 3.12
-    except AttributeError:  # < Python 3.12
+    else:  # < Python 3.12
         while 1:
             chunk: tuple = tuple(itertools.islice(iterable, chunksize))
 

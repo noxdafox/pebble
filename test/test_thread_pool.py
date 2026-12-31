@@ -286,6 +286,16 @@ class TestThreadPool(unittest.TestCase):
             generator = future.result()
             self.assertEqual(list(generator), elements)
 
+    def test_thread_pool_map_input_attribute_error(self):
+        """An input error must not turn a partially read chunk into EOF."""
+        def items():
+            yield 1
+            raise AttributeError("missing input field")
+
+        with ThreadPool(max_workers=1) as pool:
+            with self.assertRaisesRegex(AttributeError, "missing input field"):
+                pool.map(function, items(), chunksize=2)
+
     def test_thread_pool_map_empty(self):
         """Thread Pool map no elements."""
         elements = []

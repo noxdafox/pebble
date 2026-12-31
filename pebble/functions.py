@@ -34,41 +34,46 @@ def waitforqueues(
     The function returns a list containing the ready *Queues*.
 
     """
-    lock: threading.Condition = threading.Condition(threading.Lock())
+    event: threading.Event = threading.Event()
 
-    prepare_queues(queues, lock)
+    prepare_queues(queues, event)
     try:
-        wait_queues(queues, lock, timeout)
+        wait_queues(queues, event, timeout)
     finally:
-        reset_queues(queues)
+        reset_queues(queues, event)
 
     return filter(lambda q: not q.empty(), queues)
 
 
-def prepare_queues(queues: Iterable[Queue], lock: threading.Condition):
-    """Replaces queue._put() method in order to notify the waiting Condition."""
-    for queue in queues:
-        queue._pebble_lock = lock  # type: ignore[attr-defined]
-        with queue.mutex:
-            queue._pebble_old_method = queue._put  # type: ignore[attr-defined]
-            queue._put = MethodType(new_method, queue)  # type: ignore[method-assign]
+def prepare_queues(queues: Iterable[Queue], event: threading.Event):
+    """Replaces queue._put() method in order to notify the waiting Events.
 
+    Queues can be waited by multiple threads: the first one replaces the method.
 
-def wait_queues(
-    queues: Iterable[Queue], lock: threading.Condition, timeout: float | None
-):
-    with lock:
-        if not any(map(lambda q: not q.empty(), queues)):
-            lock.wait(timeout)
-
-
-def reset_queues(queues: Iterable[Queue]):
-    """Resets original queue._put() method."""
+    """
     for queue in queues:
         with queue.mutex:
-            queue._put = queue._pebble_old_method  # type: ignore[attr-defined, method-assign]
-        delattr(queue, "_pebble_old_method")
-        delattr(queue, "_pebble_lock")
+            if not hasattr(queue, "_pebble_events"):
+                queue._pebble_events = []  # type: ignore[attr-defined]
+                queue._pebble_old_method = queue._put  # type: ignore[attr-defined]
+                queue._put = MethodType(new_method, queue)  # type: ignore[method-assign]
+            queue._pebble_events.append(event)  # type: ignore[attr-defined]
+
+
+def wait_queues(queues: Iterable[Queue], event: threading.Event, timeout: float | None):
+    if not any(map(lambda q: not q.empty(), queues)):
+        event.wait(timeout)
+
+
+def reset_queues(queues: Iterable[Queue], event: threading.Event):
+    """Resets original queue._put() method once no thread is waiting."""
+    for queue in queues:
+        with queue.mutex:
+            queue._pebble_events.remove(event)  # type: ignore[attr-defined]
+            if not queue._pebble_events:  # type: ignore[attr-defined]
+                queue._put = queue._pebble_old_method  # type: ignore[attr-defined, method-assign]
+                delattr(queue, "_pebble_old_method")
+                delattr(queue, "_pebble_events")
 
 
 def waitforthreads(
@@ -137,5 +142,5 @@ def reset_threads(old_function: Callable):
 
 def new_method(self, *args):
     self._pebble_old_method(*args)
-    with self._pebble_lock:
-        self._pebble_lock.notify_all()
+    for event in self._pebble_events:
+        event.set()

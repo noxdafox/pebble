@@ -185,3 +185,46 @@ class TestWaitForQueues(unittest.TestCase):
         launch_thread(None, queue_function, True, self.queues, 0, 0)
         waitforqueues(self.queues)
         self.assertEqual(sorted(dir(self.queues[0])), expected)
+
+    def test_waitforqueues_multiple_threads(self):
+        """Waitforqueues can be called by multiple threads on the same queue."""
+        queue = self.queues[0]
+        expected = sorted(dir(queue))
+        results = []
+
+        def wait(timeout):
+            results.append(list(waitforqueues([queue], timeout=timeout)))
+
+        first = threading.Thread(target=wait, args=(0.1,))
+        second = threading.Thread(target=wait, args=(5,))
+        first.start()
+        second.start()
+        first.join()
+        queue.put(1)
+        second.join()
+
+        self.assertEqual(results, [[], [queue]])
+        self.assertEqual(sorted(dir(queue)), expected)
+        self.assertEqual(queue.get(), 1)
+
+    def test_waitforqueues_put_while_checking(self):
+        """Waitforqueues does not block a put while it checks the queues."""
+        checking = threading.Event()
+
+        class SlowQueue(Queue):
+            def empty(self):
+                checking.set()
+                time.sleep(0.1)
+                return super().empty()
+
+        queue = SlowQueue()
+        waiter = threading.Thread(target=waitforqueues, args=([queue], 1), daemon=True)
+        putter = threading.Thread(target=queue.put, args=(1,), daemon=True)
+        waiter.start()
+        checking.wait()
+        putter.start()
+        waiter.join(5)
+        putter.join(5)
+
+        self.assertFalse(waiter.is_alive())
+        self.assertFalse(putter.is_alive())

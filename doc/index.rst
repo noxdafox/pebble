@@ -273,6 +273,14 @@ Pebble aims to help managing threads and processes in an easier way. It wraps Py
 
       Integer representing the process identifier or `None`.
 
+.. exception:: pebble.StopWorkerError
+
+   Subclass of *RuntimeError*. Raised when one or more processes cannot be stopped, for example by *ProcessPool.join()* after *ProcessPool.stop()*.
+
+   .. data:: pids
+
+      Tuple of the identifiers of the processes which could not be stopped.
+
 
 Programming Guidelines
 ----------------------

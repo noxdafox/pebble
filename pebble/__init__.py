@@ -14,6 +14,7 @@ __all__ = [
     "MapFuture",
     "ProcessMapFuture",
     "ProcessExpired",
+    "StopWorkerError",
     "ProcessPool",
     "ThreadPool",
     "CONSTS",
@@ -23,5 +24,5 @@ __all__ = [
 from pebble import concurrent, asynchronous
 from pebble.decorators import synchronized, sighandler
 from pebble.functions import waitforqueues, waitforthreads
-from pebble.common import ProcessExpired, ProcessFuture, CONSTS
+from pebble.common import ProcessExpired, ProcessFuture, StopWorkerError, CONSTS
 from pebble.pool import ThreadPool, ProcessPool, MapFuture, ProcessMapFuture

@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from concurrent.futures import Future
 from multiprocessing.connection import Connection
 from multiprocessing.synchronize import RLock as RLockType
-from typing import Any, ParamSpec, Generic, Protocol, Tuple, TypeVar
+from typing import Any, ParamSpec, Generic, Protocol, Sequence, Tuple, TypeVar
 
 
 T = TypeVar("T")
@@ -56,6 +56,14 @@ class ProcessExpired(OSError):
         super(ProcessExpired, self).__init__(msg)
         self.exitcode: int | None = code
         self.pid: int | None = pid
+
+
+class StopWorkerError(RuntimeError):
+    """Raised when one or more processes cannot be stopped."""
+
+    def __init__(self, msg: str, pids: Sequence[int | None] = ()):
+        super(StopWorkerError, self).__init__(msg)
+        self.pids: tuple[int | None, ...] = tuple(pids)
 
 
 class ProcessFuture(Future[T]):
